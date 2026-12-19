@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel SLICE</title>
+<style>
+*{box-sizing:border-box}body{margin:8vh auto;padding:0 20px;max-width:520px;background:#111319;color:#f7f5ef;font:16px system-ui;accent-color:#bcfa85}
+header,div,label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+small{color:#bcfa85}h1{letter-spacing:-1px}section{background:#1d212a;padding:20px;border-radius:18px;margin-bottom:16px}
+button,select,input[type=color]{background:#303642;color:inherit;border:0;padding:12px;border-radius:10px;font:inherit;cursor:pointer}
+button{flex:1}button:hover,button.primary{background:#bcfa85;color:#15200c}
+input,select{width:55%}input[type=color]{padding:3px;height:44px}
+label,div{margin:14px 0}h2{font-size:18px;margin:0}p{color:#bdc4d2;font-size:14px}
+</style>
+<header><h1>Pixel SLICE</h1><small id="status">Connecting…</small></header>
+<section>
+<label>Animation<select id="mode"><option>rainbow<option>solid<option>pulse<option>chase<option>off</select></label>
+<label>Color <output id="hex"></output><input type="color" id="color"></label>
+<label>Brightness <output></output><input id="brightness" type="range"></label>
+<label>Speed <output></output><input id="speed" type="range"></label>
+<p>Rainbow ignores the picker. Use Solid to check colors. Speed zero freezes motion.</p>
+<div><button class="primary" id="apply">Apply to display</button></div>
+</section>
+<section><h2>Stream triggers</h2>
+<div><button>Live</button><button>Break</button><button>Idle</button></div>
+<label>Save settings to<select id="slot"><option>live<option>break<option>idle</select></label>
+<div><button id="save">Save trigger</button></div>
+<p>Tap a trigger above to run it. Saved settings reset when the board restarts.</p></section>
+<script>
+const el=id=>document.getElementById(id), ranges=document.querySelectorAll('input[type=range]')
+el('color').oninput=levels
+function levels(){el('hex').value=el('color').value;ranges.forEach(r=>r.previousElementSibling.value=r.value+'%')}
+ranges.forEach(r=>r.oninput=levels)
+function settings(){return {mode:el('mode').value,color:el('color').value,brightness:+el('brightness').value,speed:+el('speed').value}}
+async function request(path,data){
+ el('status').textContent='Connecting…'
+ try{
+ const res=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!res.ok)throw Error()
+ const result=await res.json()
+ const saving=path.startsWith('triggers/')
+ if(!saving){for(const [key,value] of Object.entries(result.state||result))el(key).value=value;levels()}
+ el('status').textContent=saving?'Trigger saved':'Connected'
+ }catch{el('status').textContent='Request failed'}
+}
+el('apply').onclick=()=>request('state',settings())
+el('save').onclick=()=>request('triggers/'+el('slot').value,settings())
+document.querySelectorAll('section+section div:first-of-type button').forEach(b=>b.onclick=()=>request('fire/'+b.textContent.toLowerCase(),{}))
+request('state')
+</script></html>
